@@ -1,127 +1,190 @@
-# Code Quality Checklist - Go
+ 
 
-## Go-Specific Patterns
+# Go Code Quality — Review Reference
+
+## 🔴 Critical (Must Fix)
 
 ### Error Handling
 
-- **Unchecked errors**: Most common Go bug
-  ```go
-  // Bad
-  ioutil.ReadAll(resp.Body)
+**Unchecked errors** are the most common Go bug.
 
-  // Good
-  data, err := ioutil.ReadAll(resp.Body)
-  if err != nil {
-      return err
-  }
-  ```
-- **Error wrapping**: Use `fmt.Errorf("operation: %w", err)` to preserve error chain
-- **Sentinel errors**: Define `var ErrNotFound = errors.New("not found")` instead of string comparison
-- **Defer cleanup**: defer runs even on error path, mind the order
+```go
+// Bad — ioutil also deprecated since Go 1.16
+ioutil.ReadAll(resp.Body)
 
-### Anti-patterns to Flag
+// Good
+data, err := io.ReadAll(resp.Body)
+if err != nil {
+    return fmt.Errorf("read response body: %w", err)
+}
+```
 
-- **Empty interface**: `interface{}` abuse, use concrete interfaces
-- **Goroutine leak**: goroutine started but never exits
-- **Context leak**: context not passed or not cancelled
-- **Nil pointer**: struct pointer accessed without initialization
-
-### Best Practices
-
-- [ ] Errors as last return value
-- [ ] Custom error types implement `Error()` method
-- [ ] Use `errors.Is()` / `errors.As()` for error checking
-- [ ] `defer` for resource cleanup
-- [ ] Short variable declaration `:=` in clear scope
-
-## Concurrency
+- Wrap with context: `fmt.Errorf("operation: %w", err)` preserves chain
+- Sentinel errors: `var ErrNotFound = errors.New("not found")`
+- Check via `errors.Is()` / `errors.As()`, never string comparison
+- Aggregate errors with `errors.Join()` (Go 1.20+)
+- Custom error types must implement `Error() string`
 
 ### Goroutine Leaks
 
-- **No wait for completion**: goroutine started without wait mechanism
-  ```go
-  // Bad
-  go func() { doWork() }()
+Every goroutine must have a defined exit path.
 
-  // Good
-  var wg sync.WaitGroup
-  wg.Add(1)
-  go func() {
-      defer wg.Done()
-      doWork()
-  }()
-  wg.Wait()
-  ```
+```go
+// Bad — leaks forever
+go func() {
+    for { doWork() }
+}()
 
-### Channel Patterns
+// Good — context-driven exit
+go func(ctx context.Context) {
+    for {
+        select {
+        case <-ctx.Done():
+            return
+        default:
+            doWork()
+        }
+    }
+}(ctx)
 
-- **Unidirectional channel**: Use `<-chan` or `chan<-` for function parameters
-- **Close once**: channel should only be closed once
-- **Nil channel**: send/receive on nil channel blocks forever
-- **Buffered vs unbuffered**: have explicit reason for choice
+// Good — WaitGroup for fan-out
+var wg sync.WaitGroup
+for _, item := range items {
+    wg.Add(1)
+    go func(item T) {
+        defer wg.Done()
+        process(item)
+    }(item)
+}
+wg.Wait()
+```
 
-### Mutex vs Atomic
+### Nil Hazards
 
-- **Fine-grained protection**: Prefer sync.Mutex
-- **Read-write lock**: Use RWMutex for read-heavy workloads
-- **Atomic operations**: Use atomic for simple counters
+- **Nil map write**: reading is safe, writing panics — always init with `make`
+- **Nil pointer**: initialize struct pointers before access
+- **Interface nil trap**: a non-nil interface can wrap a nil concrete value — check carefully
 
-## Memory
+### Concurrent Map Access
 
-### Slice Operations
+```go
+// Bad — data race
+m := map[string]int{}
+go func() { m["key"] = 1 }()
 
-- **Slice leak**: passing large slice retains memory
-  ```go
-  // Bad: retains large array
-  func process(data []byte) []byte {
-      return data[:10]  // underlying array still retained
-  }
+// Good — mutex guarded
+var mu sync.RWMutex
+mu.Lock()
+m["key"] = 1
+mu.Unlock()
 
-  // Good: copy only needed portion
-  func process(data []byte) []byte {
-      result := make([]byte, 10)
-      copy(result, data)
-      return result
-  }
-  ```
-- **Append semantics**: slice capacity doubles, understand behavior
-- **slices.Delete**: use stdlib instead of manual deletion
+// Alternative — sync.Map for frequent concurrent reads/writes
+```
 
-### Map Operations
+---
 
-- **Nil map**: reading nil map is safe, writing panics
-- **Concurrent map access**: must use sync.Map or mutex
-- **Map preallocation**: preallocate when size is known to reduce resizing
+## 🟡 Important (Should Address)
 
-## Interface
+### Context
+
+- Always **first parameter**: `func Fetch(ctx context.Context, url string) error`
+- Defer cancel immediately: `ctx, cancel := context.WithTimeout(p, 5*time.Second); defer cancel()`
+- Never store context in a struct field
+- Pass context to all downstream calls (DB queries, HTTP requests, etc.)
+
+### Memory: Slice Retention
+
+Returning a subslice keeps the full backing array alive.
+
+```go
+// Bad — large backing array retained
+func firstTen(data []byte) []byte {
+    return data[:10]
+}
+
+// Good — copy breaks the reference
+func firstTen(data []byte) []byte {
+    out := make([]byte, 10)
+    copy(out, data)
+    return out
+}
+```
+
+- Preallocate when size is known: `make([]T, 0, n)` / `make(map[K]V, n)`
+- `append` may reallocate — don't rely on shared backing arrays after append
+- Use `slices.Delete` (Go 1.21+) instead of manual re-slicing
+
+### Channel Discipline
+
+- Use unidirectional types in signatures: `<-chan T` (receive-only), `chan<- T` (send-only)
+- Close from the **sender side only** — never the receiver
+- Close exactly **once** — double-close panics; use `sync.Once` if ownership is unclear
+- A nil channel in `select` silently disables that case — useful, but must be intentional
+- Have an explicit reason for buffered vs unbuffered choice
 
 ### Interface Design
 
-- **Interfaces defined by callers**: small interface principle (io.Reader, io.Writer)
-- **Empty interface**: `interface{}` consider `any` (Go 1.18+)
-- **Interface pollution**: unnecessary interface abstractions
+- **Define interfaces at the call site**, not the implementation (io.Reader pattern)
+- **Small interfaces compose best** — prefer `io.Reader` over `*os.File`
+- Avoid interfaces with only one concrete implementation — unnecessary abstraction
+- Prefer generics over `any`/`interface{}` for type-safe containers (Go 1.18+)
 
-### Composition
+### Defer Correctness
 
-- **Embedding vs delegation**: struct embedding for interface fields
-- **Functional options**: alternative to constructor optional parameters
+```go
+// Args evaluated at defer call time — may capture stale values
+defer cleanup(resource)  // OK if resource doesn't change
 
-## Performance
+// Don't defer inside loops — scope with an IIFE instead
+for _, f := range files {
+    func() {
+        defer f.Close()
+        process(f)
+    }()
+}
+```
 
-### String Operations
+---
 
-- **String concatenation**: use `strings.Builder` instead of `+` for multiple concatenations
-- **string to []byte**: avoid unnecessary conversions
-- **Regex precompilation**: compile regex in init or package variable
+## 🟢 Best Practices
 
-### Avoid Reflection
+### Concurrency Primitives
 
-- **reflect package**: slow and unsafe
-- **Code generation**: prefer `go generate`
+| Scenario                      | Tool                          |
+| ----------------------------- | ----------------------------- |
+| Simple numeric counter        | `sync/atomic`                 |
+| Protect shared struct/map     | `sync.Mutex`                  |
+| Read-heavy, write-rare        | `sync.RWMutex`                |
+| One-time initialization       | `sync.Once`                   |
+| Wait for goroutine group      | `sync.WaitGroup`              |
+| Rate limiting / goroutine pool | `chan struct{}` semaphore     |
 
-## Questions
+### Performance
 
-- "Are all errors checked?"
-- "How do goroutines exit?"
-- "When is this channel closed?"
-- "Is context properly passed and cancelled?"
+- String building in loops: use `strings.Builder`, never `+`
+- Avoid `string ↔ []byte` round-trips in hot paths
+- Compile regexes once at package level, not inside functions
+- Avoid `reflect` in hot paths — prefer `go generate` for type-safe codegen
+
+### Modern Go (1.18–1.21+)
+
+- `any` alias instead of `interface{}`
+- `slices` / `maps` packages (1.21+) for common collection operations
+- `errors.Join` (1.20+) to aggregate multiple errors
+- `min` / `max` builtins (1.21+) instead of manual comparisons
+- `slog` (1.21+) as the standard structured logger
+
+---
+
+## Review Triggers
+
+| Area        | Question                                                              |
+| ----------- | --------------------------------------------------------------------- |
+| Errors      | Is every returned error checked and wrapped with context?             |
+| Goroutines  | How does this goroutine exit? What is its lifetime?                   |
+| Channels    | Who closes this channel? Can it be closed more than once?             |
+| Context     | Is `ctx` the first param? Is `cancel()` deferred immediately?        |
+| Memory      | Does any subslice or post-append reference retain a large array?      |
+| Concurrency | Is all shared state protected? Has `go test -race` been run?          |
+| Interface   | Does this interface have more than one concrete implementation?        |
+| Deprecation | Is `ioutil` / `io/ioutil` used? (deprecated since Go 1.16)           |

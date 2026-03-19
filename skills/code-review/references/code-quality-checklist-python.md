@@ -1,10 +1,8 @@
-# Code Quality Checklist - Python
+# Code Quality Checklist — Python
 
-## Python-Specific Patterns
+## Type Hints
 
-### Type Hints
-
-- **Missing type hints**: public APIs should have type annotations
+- **Public APIs must have annotations** — internal helpers can omit them
   ```python
   # Bad
   def process(data):
@@ -14,27 +12,26 @@
   def process(data: dict[str, Any]) -> list[str]:
       ...
   ```
-- **Any abuse**: avoid `-> Any`, use concrete types
-- **TypeVar**: generic functions use `from typing import TypeVar`
-- **Protocol**: structural subtyping instead of explicit inheritance
+- **Prefer modern syntax** (3.10+): `str | None` over `Optional[str]`, `list[int]` over `List[int]`
+- **Avoid `-> Any`** — narrow to concrete types or `TypeVar` / `Protocol`
+- **`TYPE_CHECKING` guard** — imports used only for annotations belong inside `if TYPE_CHECKING:` to avoid runtime cost and circular imports
+  ```python
+  from __future__ import annotations
+  from typing import TYPE_CHECKING
 
-### Async
+  if TYPE_CHECKING:
+      from heavy_module import HeavyClass
 
-- **async/await pairing**: cannot mix sync and async code
-- **gather vs create_task**: proper concurrent execution
-- **Async context**: use `aiohttp`/`asyncpg` etc. in async functions
-
-### Decorators
-
-- **Decorator order**: `@a` then `@b`, actual execution is `a(b(func))`
-- **functools.wraps**: preserves original function metadata
-- **Decorator arguments**: correct closure nesting
+  def process(obj: HeavyClass) -> None:
+      ...
+  ```
 
 ## Error Handling
 
-### Anti-patterns to Flag
+### Anti-patterns
 
-- **Bare except**: catching all exceptions masks problems
+- **Bare `except` / broad `except Exception`** — masks real bugs
+- **Swallowed exceptions** — `except` with only `pass` or a log loses context
   ```python
   # Bad
   try:
@@ -46,97 +43,116 @@
   try:
       do_something()
   except ValueError as e:
-      logger.error(e)
+      logger.error("context: %s", e)
+      raise
   ```
-- **Swallowed exceptions**: except block with pass or only log
-- **Overly broad exception**: catching `Exception` instead of specific types
 
 ### Best Practices
 
-- [ ] Custom exception classes inherit appropriate base class
-- [ ] Exception chaining preserves original error: `raise NewError() from e`
-- [ ] finally cleanup: ensure resource release
-- [ ] Context managers: use `with` for automatic cleanup
+- **Specific exception types** — catch the narrowest class possible
+- **Exception chaining** — `raise NewError("msg") from e` preserves traceback
+- **Context managers over `try/finally`** — `with` guarantees cleanup
+- **Custom exceptions** — inherit from domain-appropriate base (`ValueError`, `RuntimeError`, etc.), not bare `Exception`
 
 ## Memory & Performance
 
-### Iterators
+### Iteration
 
-- **Generator expressions**: use generators instead of lists for large data
+- **Generators for large data** — lazy evaluation avoids materializing entire collections
   ```python
-  # Bad
+  # Eager — allocates full list
   result = [f(x) for x in huge_list]
 
-  # Good
+  # Lazy — yields one at a time
   result = (f(x) for x in huge_list)
   ```
-- **itertools**: use stdlib instead of manual implementation
-- **enumerate**: correctly get index
+- **`itertools` over hand-rolled loops** — `chain`, `islice`, `groupby`, `batched` (3.12+)
+- **`enumerate` / `zip`** — prefer over manual index tracking
 
 ### Memory
 
-- **Circular references**: mutually referencing objects need GC
-- **Global Interpreter Lock**: CPU-bound multithreading is ineffective
-- **__slots__**: use `__slots__` for many instances to save memory
+- **`__slots__`** — use on high-instance-count classes to cut per-object overhead
+- **Mutable default arguments** — never use `def f(items=[]):`; use `None` sentinel
+  ```python
+  # Bad — shared mutable default
+  def append(val, lst=[]):
+      lst.append(val)
+      return lst
 
-### Performance
+  # Good
+  def append(val, lst: list | None = None):
+      if lst is None:
+          lst = []
+      lst.append(val)
+      return lst
+  ```
+- **Circular references** — prevent with `weakref` or restructure ownership
 
-- **String concatenation**: use `''.join()` instead of `+`
-- **Local variables**: cache frequently accessed values locally
-- **Caching**: `functools.lru_cache` decorator
+### Speed
+
+- **String building** — `"".join(parts)` over repeated `+` concatenation
+- **Hot-path caching** — `functools.lru_cache` / `functools.cache` (3.9+)
+- **GIL awareness** — CPU-bound work needs `multiprocessing` or C extensions, not `threading`
+
+## Async
+
+- **Don't mix sync and async I/O** — blocking calls in async code stall the event loop
+- **`asyncio.gather` vs `create_task`** — `gather` for fan-out-and-wait; `create_task` for fire-and-manage
+- **Async ecosystem** — use async-native libraries (`aiohttp`, `asyncpg`, `httpx`) inside coroutines
+- **`asyncio.run`** — single entry point; don't nest event loops
 
 ## Imports
 
 ### Anti-patterns
 
-- **Circular imports**: A imports B, B imports A
-  ```python
-  # Bad: circular
-  # module_a.py
-  from module_b import B
-  class A(B): ...
+- **Circular imports** — break with `TYPE_CHECKING` guard, lazy import, or restructure modules
+- **`from module import *`** — pollutes namespace, hides origins
+- **Inconsistent relative / absolute** — pick one convention per project
 
-  # module_b.py
-  from module_a import A  # Error!
-  ```
-- **Wildcard imports**: `from module import *`
-- **Mixed relative/absolute paths**: keep consistent
+### Ordering (isort / Ruff default)
 
-### Best Practices
+```
+stdlib          →  import os, sys
+third-party     →  import fastapi, pydantic
+local / project →  from myapp.core import Config
+```
 
-- [ ] Stdlib → third-party → local, clear relative paths
-- [ ] typing imports grouped together
-- [ ] TYPE_CHECKING: import only for type checking
+## Classes & Dunder Methods
 
-## Dunder Methods
+### Data-holding classes — prefer `dataclass` or `NamedTuple`
 
-### Must Implement
+```python
+from dataclasses import dataclass, field
 
-- **`__init__`**: constructor
-- **`__repr__`**: debug-friendly string representation
-- **`__str__`**: user-friendly string representation
+@dataclass(frozen=True, slots=True)
+class Point:
+    x: float
+    y: float
+    tags: list[str] = field(default_factory=list)
+```
 
-### Context Manager
+### Essential dunders
 
-- **`__enter__`/`__exit__`**: or use `@contextmanager`
+- **`__repr__`** — unambiguous, debug-friendly (auto-generated by `dataclass`)
+- **`__eq__` + `__hash__`** — if instances go into sets / dict keys, both must be defined consistently
+- **`__enter__` / `__exit__`** — or use `@contextlib.contextmanager` for simpler cases
 
 ### Comparison
 
-- **Rich comparison**: `__eq__`, `__lt__` etc., consider total ordering
-  ```python
-  from functools import total_ordering
+- **`@functools.total_ordering`** — implement `__eq__` + one of `__lt__`/`__gt__` to get all six operators
 
-  @total_ordering
-  class MyClass:
-      def __eq__(self, other):
-          ...
-      def __lt__(self, other):
-          ...
-  ```
+## Decorators
 
-## Questions
+- **Execution order** — `@a @b def f` → calls `a(b(f))`
+- **Always `@functools.wraps(fn)`** — preserves `__name__`, `__doc__`, `__module__`
+- **Parameterized decorators** — need three levels of nesting (factory → decorator → wrapper)
 
-- "Should this function be async?"
-- "Are all exceptions handled appropriately?"
-- "How to resolve circular imports?"
-- "Is a generator more appropriate than a list?"
+## Review Prompts
+
+- "Is this function doing I/O? Should it be async?"
+- "Which specific exception types can this block raise?"
+- "Would a generator or `itertools` simplify this pipeline?"
+- "Can this circular import be broken with a `TYPE_CHECKING` guard?"
+- "Should this class be a `dataclass` / `NamedTuple` instead?"
+- "Is there a mutable default argument hiding here?"
+
