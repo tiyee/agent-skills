@@ -1,6 +1,7 @@
 ---
 name: code-review
 description: "Expert code review of current git changes with a senior engineer lens. Detects SOLID violations, security risks, and proposes actionable improvements."
+argument-hint: "--files=path (optional) Review specific files or directories, e.g., --files=src/api or --files=main.go --lang=go (optional) Specify language for targeted review, e.g., --lang=go, --lang=python"
 ---
 
 # Code Review
@@ -22,7 +23,16 @@ Perform a structured review of the current git changes with focus on SOLID, arch
 
 ### 1) Preflight context
 
-- Use `git status -sb`, `git diff --stat`, and `git diff` to scope changes.
+- **Build git diff command** based on arguments:
+  - Default (no args): `git diff` for all unstaged changes
+  - With `--files=path`: `git diff -- path` (can be file or directory)
+  - With `--lang=go`: filter to `.go` files, e.g., `git diff -- '*.go'`
+  - Combined: `git diff -- path '*.go'`
+- Use `git status -sb` and `git diff --stat` to scope changes.
+- If `--lang` is specified, load the corresponding language-specific checklist:
+  - `--lang=go` → `references/code-quality-checklist-go.md`
+  - `--lang=python` → `references/code-quality-checklist-python.md`
+  - `--lang=typescript` or `--lang=ts` → `references/code-quality-checklist-typescript.md`
 - If needed, use `rg` or `grep` to find related modules, usages, and contracts.
 - Identify entry points, ownership boundaries, and critical paths (auth, payments, data writes, network).
 
@@ -65,10 +75,10 @@ Perform a structured review of the current git changes with focus on SOLID, arch
 ### 5) Code quality scan
 
 - Load `references/code-quality-checklist.md` first (contains language-agnostic rules).
-- **Detect languages** from file extensions:
-  - `.ts`/`.tsx` → also load `references/code-quality-checklist-typescript.md`
-  - `.go` → also load `references/code-quality-checklist-go.md`
-  - `.py` → also load `references/code-quality-checklist-python.md`
+- **Apply language-specific checklist** based on `--lang` argument if provided, otherwise detect from file extensions:
+  - `--lang=go` or `.go` files → load `references/code-quality-checklist-go.md`
+  - `--lang=python` or `.py` files → load `references/code-quality-checklist-python.md`
+  - `--lang=typescript`/`--lang=ts` or `.ts`/`.tsx` files → load `references/code-quality-checklist-typescript.md`
 - Check for:
   - **Error handling**: swallowed exceptions, overly broad catch, missing error handling, async errors
   - **Performance**: N+1 queries, CPU-intensive ops in hot paths, missing cache, unbounded memory
