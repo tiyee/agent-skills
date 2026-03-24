@@ -1,0 +1,23 @@
+{
+  "skill_name": "memory-bank",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I just finished implementing the user authentication feature with JWT tokens. Update the memory bank to reflect this progress.",
+      "expected_output": "Should read all memory bank files, update progress.md with completed feature, and update activeContext.md with recent changes and next steps.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "Read the memory bank and tell me what's the current project status.",
+      "expected_output": "Should read all memory bank files and provide a summary of current state from progress.md and activeContext.md.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Initialize a memory bank for this project. We're building a REST API for task management with Go.",
+      "expected_output": "Should create memory-bank/ directory structure with all core files populated with initial content based on the project description.",
+      "files": []
+    }
+  ]
+}
