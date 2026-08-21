@@ -1,10 +1,12 @@
 # Removal and Iteration Plan Template
 
-## Priority Levels
+## Removal Readiness
 
-- [ ] **P0**: Immediate removal needed (security risk, significant cost, blocking other work)
-- [ ] **P1**: Remove in current sprint
-- [ ] **P2**: Backlog / next iteration
+Do not reuse defect severity for removal scheduling. Classify each candidate independently:
+
+- [ ] **Remove now**: No reachable or external consumers; verification and rollback are straightforward
+- [ ] **Migrate first**: Active or uncertain consumers require telemetry, compatibility work, or staged rollout
+- [ ] **Retain**: Evidence does not justify removal or the code still serves a supported path
 
 ---
 
@@ -20,6 +22,8 @@
 | **Impact** | None / Low - no active consumers |
 | **Deletion steps** | 1. Remove code 2. Remove tests 3. Remove config |
 | **Verification** | Run tests, check no runtime errors, monitor logs |
+
+“No static references” is insufficient when reflection, registration, configuration, templates, plugins, serialization, or external consumers may resolve the code dynamically.
 
 ---
 

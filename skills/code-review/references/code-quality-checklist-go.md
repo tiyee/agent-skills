@@ -1,12 +1,12 @@
- 
-
 # Go Code Quality — Review Reference
 
-## 🔴 Critical (Must Fix)
+Use these as investigation prompts. Assign P0-P3 only after establishing the actual failure mode, impact, and likelihood for the reviewed change.
+
+## Correctness and Reliability
 
 ### Error Handling
 
-**Unchecked errors** are the most common Go bug.
+An ignored error is a finding when the failure can change behavior, lose context needed by the caller, or leave state inconsistent. Some best-effort cleanup paths intentionally ignore errors and should be assessed in context.
 
 ```go
 // Bad — ioutil also deprecated since Go 1.16
@@ -21,7 +21,7 @@ if err != nil {
 
 - Wrap with context: `fmt.Errorf("operation: %w", err)` preserves chain
 - Sentinel errors: `var ErrNotFound = errors.New("not found")`
-- Check via `errors.Is()` / `errors.As()`, never string comparison
+- Prefer `errors.Is()` / `errors.As()` when callers need stable error identity; string comparison is fragile unless an external dependency exposes no structured alternative
 - Aggregate errors with `errors.Join()` (Go 1.20+)
 - Custom error types must implement `Error() string`
 
@@ -78,18 +78,18 @@ mu.Lock()
 m["key"] = 1
 mu.Unlock()
 
-// Alternative — sync.Map for frequent concurrent reads/writes
+// Alternative — sync.Map for workloads that match its documented use cases
 ```
 
 ---
 
-## 🟡 Important (Should Address)
+## Design and Resource Management
 
 ### Context
 
-- Always **first parameter**: `func Fetch(ctx context.Context, url string) error`
+- Usually the **first parameter**: `func Fetch(ctx context.Context, url string) error`; follow established API conventions
 - Defer cancel immediately: `ctx, cancel := context.WithTimeout(p, 5*time.Second); defer cancel()`
-- Never store context in a struct field
+- Avoid storing request contexts in long-lived structs unless the ownership and lifetime are explicit
 - Pass context to all downstream calls (DB queries, HTTP requests, etc.)
 
 ### Memory: Slice Retention
@@ -126,7 +126,7 @@ func firstTen(data []byte) []byte {
 
 - **Define interfaces at the call site**, not the implementation (io.Reader pattern)
 - **Small interfaces compose best** — prefer `io.Reader` over `*os.File`
-- Avoid interfaces with only one concrete implementation — unnecessary abstraction
+- Do not introduce an interface solely to satisfy a rule; one implementation can still justify an interface at a test or ownership boundary
 - Prefer generics over `any`/`interface{}` for type-safe containers (Go 1.18+)
 
 ### Defer Correctness
@@ -135,7 +135,7 @@ func firstTen(data []byte) []byte {
 // Args evaluated at defer call time — may capture stale values
 defer cleanup(resource)  // OK if resource doesn't change
 
-// Don't defer inside loops — scope with an IIFE instead
+// In long or unbounded loops, scope deferred cleanup so resources are released per iteration
 for _, f := range files {
     func() {
         defer f.Close()
@@ -146,7 +146,7 @@ for _, f := range files {
 
 ---
 
-## 🟢 Best Practices
+## Additional Review Prompts
 
 ### Concurrency Primitives
 
@@ -161,12 +161,14 @@ for _, f := range files {
 
 ### Performance
 
-- String building in loops: use `strings.Builder`, never `+`
+- For measured or clearly hot repeated concatenation, consider `strings.Builder`; simple `+` remains clearer and efficient enough in many paths
 - Avoid `string ↔ []byte` round-trips in hot paths
 - Compile regexes once at package level, not inside functions
 - Avoid `reflect` in hot paths — prefer `go generate` for type-safe codegen
 
-### Modern Go (1.18–1.21+)
+### Version-aware Go
+
+Recommend APIs only after checking the module's declared Go version and compatibility policy.
 
 - `any` alias instead of `interface{}`
 - `slices` / `maps` packages (1.21+) for common collection operations

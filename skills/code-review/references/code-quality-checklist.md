@@ -1,13 +1,14 @@
 # Code Quality Checklist
 
-## Language Detection
+## Finding Evidence Gate
 
-**自动检测语言**：根据文件扩展名判断语言，然后选择性加载专项规则：
-- `.ts` / `.tsx` → 加载 `references/code-quality-checklist-typescript.md`
-- `.go` → 加载 `references/code-quality-checklist-go.md`
-- `.py` → 加载 `references/code-quality-checklist-python.md`
+Treat every item in this checklist as a prompt to investigate, not as a finding by itself. Report an issue only when the reviewed change creates a concrete failure path or material risk.
 
-**多语言项目**：如果修改涉及多种语言，分别应用各语言的专项规则。
+- Tie the issue to a changed line or a contract directly affected by the change.
+- State the triggering input, state, scale, or execution path.
+- Check nearby callers, tests, configuration, and project conventions before recommending a fix.
+- Prefer a focused question or residual-risk note when required evidence is unavailable.
+- Do not flag intentional tradeoffs, harmless style differences, or optimizations without a plausible workload and impact.
 
 ---
 
@@ -20,9 +21,9 @@
   try { ... } catch (e) { }  // Silent failure
   try { ... } catch (e) { console.log(e) }  // Log and forget
   ```
-- **Overly broad catch**: Catching `Exception`/`Error` base class instead of specific types
+- **Overly broad catch**: A base-class catch swallows, misclassifies, or retries failures it cannot safely handle; broad catches can be valid at process, task, or request boundaries
 - **Error information leakage**: Stack traces or internal details exposed to users
-- **Missing error handling**: No try-catch around fallible operations (I/O, network, parsing)
+- **Broken error propagation**: A fallible operation is neither handled at the appropriate boundary nor propagated to a caller that can handle it. The absence of a local try-catch is not itself a defect.
 - **Async error handling**: Unhandled promise rejections, missing `.catch()`, no error boundary
 
 ### Best Practices to Check
@@ -48,7 +49,7 @@
 - **Expensive operations in hot paths**: Regex compilation, JSON parsing, crypto in loops
 - **Blocking main thread**: Sync I/O, heavy computation without worker/async
 - **Unnecessary recomputation**: Same calculation done multiple times
-- **Missing memoization**: Pure functions called repeatedly with same inputs
+- **Repeated expensive work**: Consider memoization only when the reviewed path repeats a costly pure operation and cache lifetime, memory use, and invalidation are understood
 
 ### Database & I/O
 
@@ -61,13 +62,13 @@
   // Good: Batch
   const users = await db.query(`SELECT * FROM users WHERE id IN (?)`, ids)
   ```
-- **Missing indexes**: Queries on unindexed columns
-- **Over-fetching**: SELECT * when only few columns needed
-- **No pagination**: Loading entire dataset into memory
+- **Missing indexes**: Report only when schema/query-plan evidence shows a material scan on the expected workload
+- **Over-fetching**: Report only when the excess data has meaningful latency, cost, memory, privacy, or compatibility impact
+- **No pagination**: Loading an unbounded or demonstrably large dataset into memory
 
 ### Caching Issues
 
-- **Missing cache for expensive operations**: Repeated API calls, DB queries, computations
+- **Missing cache for expensive operations**: Repeated API calls, DB queries, or computations with demonstrated cost and safe cache semantics
 - **Cache without TTL**: Stale data served indefinitely
 - **Cache without invalidation strategy**: Data updated but cache not cleared
 - **Cache key collisions**: Insufficient key uniqueness

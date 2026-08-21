@@ -1,5 +1,7 @@
 # Security and Reliability Checklist
 
+Use each item as a threat-model prompt, not an automatic finding. Trace attacker control to a sensitive sink, identify existing defenses, and describe exploitability and impact. Do not reproduce secrets or sensitive payloads in review output.
+
 ## Input/Output Safety
 
 - **XSS**: Unsafe HTML injection, `dangerouslySetInnerHTML`, unescaped templates, innerHTML assignments
@@ -7,6 +9,10 @@
 - **SSRF**: User-controlled URLs reaching internal services without allowlist validation
 - **Path traversal**: User input in file paths without sanitization (`../` attacks)
 - **Prototype pollution**: Unsafe object merging in JavaScript (`Object.assign`, spread with user input)
+- **Unsafe deserialization / parser expansion**: Untrusted object graphs, polymorphic types, XXE, or decompression bombs reaching unsafe parsers
+- **File upload**: Missing size/type controls, unsafe filenames, executable content, or public storage exposure
+- **Open redirect**: User-controlled redirect destinations without an allowlist or same-origin restriction
+- **CSRF**: Cookie-authenticated state changes without an effective same-site or anti-CSRF control
 
 ## AuthN/AuthZ
 
@@ -33,7 +39,7 @@
 
 ## Supply Chain & Dependencies
 
-- Unpinned dependencies allowing malicious updates
+- Dependency changes that bypass the repository's lockfile, integrity, provenance, or private-registry policy
 - Dependency confusion (private package name collision)
 - Importing from untrusted sources or CDNs without integrity checks
 - Outdated dependencies with known CVEs
@@ -47,7 +53,8 @@
 ## Runtime Risks
 
 - Unbounded loops, recursive calls, or large in-memory buffers
-- Missing timeouts, retries, or rate limiting on external calls
+- Missing timeouts or resource bounds on external calls
+- Unsafe retry behavior: retrying non-idempotent work, no backoff/jitter, or amplification under dependency failure
 - Blocking operations on request path (sync I/O in async context)
 - Resource exhaustion (file handles, connections, memory)
 - ReDoS (Regular Expression Denial of Service)
@@ -56,7 +63,7 @@
 
 - Weak algorithms (MD5, SHA1 for security purposes)
 - Hardcoded IVs or salts
-- Using encryption without authentication (ECB mode, no HMAC)
+- Unauthenticated encryption or non-AEAD modes where ciphertext integrity is required; prefer established AEAD constructions rather than composing primitives ad hoc
 - Insufficient key length
 
 ## Race Conditions

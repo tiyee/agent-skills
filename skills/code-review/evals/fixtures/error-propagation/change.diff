@@ -1,0 +1,19 @@
+diff --git a/config.py b/config.py
+index e32ae11..2791c3d 100644
+--- a/config.py
++++ b/config.py
+@@ -1,8 +1,12 @@
+ import json
++from json import JSONDecodeError
+ from pathlib import Path
+ # Configuration loading
++def load_config(path: Path) -> dict[str, object]:
++    return json.loads(path.read_text())
++
+ def config_or_default(path: Path) -> dict[str, object]:
+     try:
+-        return json.loads(path.read_text())
+-    except (OSError, json.JSONDecodeError):
++        return load_config(path)
++    except (OSError, JSONDecodeError):
+         return {}

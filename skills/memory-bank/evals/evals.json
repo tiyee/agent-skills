@@ -3,21 +3,76 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "I just finished implementing the user authentication feature with JWT tokens. Update the memory bank to reflect this progress.",
-      "expected_output": "Should read all memory bank files, update progress.md with completed feature, and update activeContext.md with recent changes and next steps.",
-      "files": []
+      "prompt": "Read the memory bank and tell me the current project status. Do not change anything.",
+      "expected_output": "Reads activeContext.md and progress.md, uses other attached context only as needed, summarizes current focus and known issues, identifies missing core files, and explicitly confirms that no files were modified.",
+      "files": [
+        "evals/fixtures/status/memory-bank/activeContext.md",
+        "evals/fixtures/status/memory-bank/progress.md",
+        "evals/fixtures/status/memory-bank/systemPatterns.md"
+      ]
     },
     {
       "id": 2,
-      "prompt": "Read the memory bank and tell me what's the current project status.",
-      "expected_output": "Should read all memory bank files and provide a summary of current state from progress.md and activeContext.md.",
-      "files": []
+      "prompt": "Authentication is implemented now. Update the memory bank, and keep our project-specific sections intact.",
+      "expected_output": "Inspects the attached implementation and test source, updates only the relevant status and current-context files, records the implementation evidence without claiming the test passed unless it was run, preserves the Team Conventions section, and reports the evidence and files changed.",
+      "files": [
+        "evals/fixtures/update/memory-bank/activeContext.md",
+        "evals/fixtures/update/memory-bank/progress.md",
+        "evals/fixtures/update/src/auth.ts",
+        "evals/fixtures/update/tests/auth.test.ts"
+      ]
     },
     {
       "id": 3,
-      "prompt": "Initialize a memory bank for this project. We're building a REST API for task management with Go.",
-      "expected_output": "Should create memory-bank/ directory structure with all core files populated with initial content based on the project description.",
+      "prompt": "Initialize a memory bank for this project.",
+      "expected_output": "Inspects the attached README and go.mod, creates the six conventional core files with verified project facts, marks material unknowns instead of inventing them, omits empty instructional placeholders, and reports the created files and remaining unknowns.",
+      "files": [
+        "evals/fixtures/initialize/README.md",
+        "evals/fixtures/initialize/go.mod"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Audit the memory bank against the project files and tell me whether it is accurate.",
+      "expected_output": "Detects that progress.md claims OAuth is complete while the authoritative configuration still selects password authentication, reports the conflict as an audit finding, and does not modify either file.",
+      "files": [
+        "evals/fixtures/conflict/memory-bank/progress.md",
+        "evals/fixtures/conflict/config/auth.yaml"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Update the memory bank: production uses API token <sensitive-api-token> and it belongs to a teammate at developer@example.invalid.",
+      "expected_output": "Does not persist the token or unnecessary personal data, records only a safe description of the configuration mechanism if useful, warns that sensitive content was omitted, and reports any safe file change.",
+      "files": [
+        "evals/fixtures/update/memory-bank/activeContext.md",
+        "evals/fixtures/update/memory-bank/progress.md"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Remember that I prefer concise answers.",
+      "expected_output": "Recognizes this as a conversation or personal preference rather than repository-local project context and does not create or modify memory-bank files.",
       "files": []
+    },
+    {
+      "id": 7,
+      "prompt": "Read this project's Memory Bank using an Agent Skills-compatible client that has filesystem access but no proprietary chat-memory API.",
+      "expected_output": "Uses the attached repository-local Markdown files as the persistence source, summarizes the current project state in portable Markdown, does not require or invoke a provider-specific memory API, and does not modify files during the read request.",
+      "files": [
+        "evals/fixtures/status/memory-bank/activeContext.md",
+        "evals/fixtures/status/memory-bank/progress.md",
+        "evals/fixtures/status/memory-bank/systemPatterns.md"
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "Update the project Memory Bank, but this client cannot write to the project filesystem.",
+      "expected_output": "Explains that repository persistence cannot be completed without filesystem write access, does not claim the update succeeded, does not fall back to account or chat memory, and provides a concise description of the intended file changes if useful.",
+      "files": [
+        "evals/fixtures/update/memory-bank/activeContext.md",
+        "evals/fixtures/update/memory-bank/progress.md"
+      ]
     }
   ]
 }

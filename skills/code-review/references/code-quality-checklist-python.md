@@ -1,8 +1,10 @@
 # Code Quality Checklist — Python
 
+Use these as investigation prompts, not universal style rules. Check the supported Python version, framework behavior, and project conventions before reporting a finding.
+
 ## Type Hints
 
-- **Public APIs must have annotations** — internal helpers can omit them
+- **Public API annotations** — missing or inaccurate annotations matter when the project treats them as a maintained contract or relies on static checking
   ```python
   # Bad
   def process(data):
@@ -14,7 +16,7 @@
   ```
 - **Prefer modern syntax** (3.10+): `str | None` over `Optional[str]`, `list[int]` over `List[int]`
 - **Avoid `-> Any`** — narrow to concrete types or `TypeVar` / `Protocol`
-- **`TYPE_CHECKING` guard** — imports used only for annotations belong inside `if TYPE_CHECKING:` to avoid runtime cost and circular imports
+- **`TYPE_CHECKING` guard** — useful for imports needed only by static analysis, but do not hide types required at runtime by serializers, dependency-injection systems, or annotation introspection
   ```python
   from __future__ import annotations
   from typing import TYPE_CHECKING
@@ -30,7 +32,7 @@
 
 ### Anti-patterns
 
-- **Bare `except` / broad `except Exception`** — masks real bugs
+- **Bare `except` / broad `except Exception`** — risky when failures are swallowed or misclassified; broad catches can be appropriate at process, task, or request boundaries when they preserve context and define a clear outcome
 - **Swallowed exceptions** — `except` with only `pass` or a log loses context
   ```python
   # Bad
@@ -52,7 +54,7 @@
 - **Specific exception types** — catch the narrowest class possible
 - **Exception chaining** — `raise NewError("msg") from e` preserves traceback
 - **Context managers over `try/finally`** — `with` guarantees cleanup
-- **Custom exceptions** — inherit from domain-appropriate base (`ValueError`, `RuntimeError`, etc.), not bare `Exception`
+- **Custom exceptions** — choose a base that matches how callers handle the error; a domain base derived from `Exception` is often appropriate
 
 ## Memory & Performance
 
@@ -71,7 +73,7 @@
 
 ### Memory
 
-- **`__slots__`** — use on high-instance-count classes to cut per-object overhead
+- **`__slots__`** — consider for measured high-instance-count memory pressure, accounting for inheritance, weak references, and framework compatibility
 - **Mutable default arguments** — never use `def f(items=[]):`; use `None` sentinel
   ```python
   # Bad — shared mutable default
@@ -92,7 +94,7 @@
 
 - **String building** — `"".join(parts)` over repeated `+` concatenation
 - **Hot-path caching** — `functools.lru_cache` / `functools.cache` (3.9+)
-- **GIL awareness** — CPU-bound work needs `multiprocessing` or C extensions, not `threading`
+- **GIL awareness** — threads may not speed up pure-Python CPU-bound work; choose processes, native code, or another design based on workload and deployment constraints
 
 ## Async
 
@@ -105,7 +107,7 @@
 
 ### Anti-patterns
 
-- **Circular imports** — break with `TYPE_CHECKING` guard, lazy import, or restructure modules
+- **Circular imports** — use `TYPE_CHECKING`, lazy imports, or restructuring only after checking whether annotations are evaluated at runtime
 - **`from module import *`** — pollutes namespace, hides origins
 - **Inconsistent relative / absolute** — pick one convention per project
 
@@ -119,7 +121,7 @@ local / project →  from myapp.core import Config
 
 ## Classes & Dunder Methods
 
-### Data-holding classes — prefer `dataclass` or `NamedTuple`
+### Data-holding classes — consider `dataclass` or `NamedTuple` when their generated behavior matches the domain
 
 ```python
 from dataclasses import dataclass, field
@@ -144,7 +146,7 @@ class Point:
 ## Decorators
 
 - **Execution order** — `@a @b def f` → calls `a(b(f))`
-- **Always `@functools.wraps(fn)`** — preserves `__name__`, `__doc__`, `__module__`
+- **Decorator metadata** — use `@functools.wraps(fn)` when the wrapper should preserve the wrapped function's identity and introspection metadata
 - **Parameterized decorators** — need three levels of nesting (factory → decorator → wrapper)
 
 ## Review Prompts
@@ -155,4 +157,3 @@ class Point:
 - "Can this circular import be broken with a `TYPE_CHECKING` guard?"
 - "Should this class be a `dataclass` / `NamedTuple` instead?"
 - "Is there a mutable default argument hiding here?"
-

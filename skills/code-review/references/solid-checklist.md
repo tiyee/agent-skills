@@ -1,5 +1,7 @@
 # SOLID Smell Prompts
 
+Use this reference only for structural changes. A smell is not a finding until it causes a concrete extension, testing, ownership, or change-safety problem in the reviewed scope. Prefer the project's existing design over speculative abstractions.
+
 ## SRP (Single Responsibility)
 
 - File owns unrelated concerns (e.g., HTTP + DB + domain rules in one file)
@@ -10,7 +12,7 @@
 
 ## OCP (Open/Closed)
 
-- Adding a new behavior requires editing many switch/if blocks
+- Adding a demonstrated variant requires coordinated edits across many switch/if blocks and has already made the change error-prone
 - Feature growth requires modifying core logic rather than extending
 - No plugin/strategy/hook points for variation
 - **Ask**: "Can I add a new variant without touching existing code?"
@@ -42,7 +44,7 @@
 
 | Smell | Signs |
 |-------|-------|
-| **Long method** | Function > 30 lines, multiple levels of nesting |
+| **Low-cohesion method** | Unrelated responsibilities or control flow that obscures invariants; line count alone is not evidence |
 | **Feature envy** | Method uses more data from another class than its own |
 | **Data clumps** | Same group of parameters passed together repeatedly |
 | **Primitive obsession** | Using strings/numbers instead of domain types |

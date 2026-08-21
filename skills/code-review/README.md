@@ -2,11 +2,23 @@
 
 A comprehensive code review skill for AI agents. Performs structured reviews with a senior engineer lens, covering architecture, security, performance, and code quality.
 
+The portable core follows the [Agent Skills specification](https://agentskills.io/specification): behavior and discovery live in `SKILL.md`, with detailed guidance loaded from `references/`. It does not require provider-specific agent metadata or output directives.
+
 ## Installation
 
+Using npm:
+
 ```bash
-npx skills add agent-skills --path skills/code-review
+npx skills add tiyee/agent-skills --path skills/code-review
 ```
+
+Using pnpm:
+
+```bash
+pnpm dlx skills add tiyee/agent-skills --path skills/code-review
+```
+
+For clients that scan the cross-client convention, the same directory can be installed as `.agents/skills/code-review/`. If a client uses another discovery location, point it at this unchanged skill directory; no provider-specific rewrite is required.
 
 ## Features
 
@@ -20,40 +32,46 @@ npx skills add agent-skills --path skills/code-review
 
 ## Usage
 
-After installation, simply run:
+Example requests:
 
-```
-/code-review
+```text
+/code-review                         # Review all local changes
+/code-review --staged                # Review staged changes only
+/code-review --files=src/api         # Review a file or directory scope
+/code-review --lang=go               # Apply Go-specific guidance
+/code-review --base=main             # Review the branch against a base
+Review commit abc123 without changing files.
 ```
 
-The skill will automatically review your current git changes.
+With no narrower scope, the skill inventories unstaged, staged, and untracked files. It reports evidence-backed findings before making any fixes.
 
 ## Workflow
 
-1. **Preflight** - Scope changes via `git diff`
-2. **SOLID + Architecture** - Check design principles
-3. **Removal Candidates** - Find dead/unused code
-4. **Security Scan** - Vulnerability detection
-5. **Code Quality** - Error handling, performance, boundaries
-6. **Output** - Findings by severity (P0-P3)
-7. **Confirmation** - Ask user before implementing fixes
+1. **Resolve Scope** - Honor file, staged, base, commit, or default all-local-change scope
+2. **Establish Context** - Inspect affected callers, tests, contracts, configuration, and trust boundaries
+3. **Route Guidance** - Load only the applicable general, security, architecture, removal, and language references
+4. **Gate on Evidence** - Require a concrete trigger, impact, changed location, and feasible remediation
+5. **Report** - Present findings by severity with validation and residual risk
+6. **Confirm** - Wait for explicit authorization before implementing fixes
 
 ## Severity Levels
 
-| Level | Name | Action |
+| Level | Meaning | Action |
 |-------|------|--------|
-| P0 | Critical | Must block merge |
-| P1 | High | Should fix before merge |
-| P2 | Medium | Fix or create follow-up |
-| P3 | Low | Optional improvement |
+| P0 | Immediately exploitable critical issue, likely irreversible data loss, or widespread outage | Block merge and remediate immediately |
+| P1 | High-confidence functional, authorization, integrity, or major reliability regression | Fix before merge |
+| P2 | Limited-impact defect or substantial, evidenced maintainability risk | Fix or track a follow-up |
+| P3 | Low-impact but specific and actionable improvement | Optional |
 
 ## Structure
 
 ```
 code-review/
 ├── SKILL.md                 # Main skill definition
-├── agents/
-│   └── agent.yaml           # Agent interface config
+├── README.md                # Installation and usage
+├── evals/
+│   ├── evals.json           # Behavioral review cases
+│   └── fixtures/            # Small review inputs
 └── references/
     ├── solid-checklist.md   # SOLID smell prompts
     ├── security-checklist.md    # Security & reliability
@@ -68,9 +86,9 @@ code-review/
 
 Each checklist provides detailed prompts and anti-patterns:
 
-- **solid-checklist.md** - SOLID violations + common code smells
-- **security-checklist.md** - OWASP risks, race conditions, crypto, supply chain
-- **code-quality-checklist.md** - Error handling, caching, N+1, null safety (base rules)
+- **solid-checklist.md** - Evidence-gated SOLID and structural review prompts
+- **security-checklist.md** - Threat-model prompts for auth, input, concurrency, crypto, and supply chain
+- **code-quality-checklist.md** - Finding evidence gate plus general correctness and operational prompts
 - **code-quality-checklist-go.md** - Go: error handling, goroutine, channel, memory
 - **code-quality-checklist-python.md** - Python: type hints, async, decorators
 - **code-quality-checklist-typescript.md** - TypeScript: any abuse, generics, immutability
