@@ -25,6 +25,7 @@ The portable core follows the [Agent Skills specification](https://agentskills.i
 | **Security Scan** | XSS, injection attacks, auth gaps, secret leakage, race conditions |
 | **Performance Check** | N+1 queries, unbounded memory, CPU hotspots |
 | **Multi-Language** | Go, Python, TypeScript support |
+| **Go Feature Checks** | Verify language and standard-library compatibility against the module's Go version and existing behavior |
 
 **Review Severity:**
 
@@ -140,6 +141,7 @@ agent-skills/
     │       ├── security-checklist.md
     │       ├── code-quality-checklist.md
     │       ├── code-quality-checklist-go.md
+    │       ├── go/FEATURES.md
     │       ├── code-quality-checklist-python.md
     │       ├── code-quality-checklist-typescript.md
     │       └── removal-plan.md
@@ -178,4 +180,4 @@ description: "Brief description for skill discovery"
 
 ## License
 
-MIT
+MIT. The Go feature catalog includes its [Apache License 2.0](skills/code-review/references/go/LICENSE).

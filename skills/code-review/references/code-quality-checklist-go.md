@@ -168,13 +168,9 @@ for _, f := range files {
 
 ### Version-aware Go
 
-Recommend APIs only after checking the module's declared Go version and compatibility policy.
+Read the `go` directive in the `go.mod` that owns each changed file. Account for file-level Go version build constraints and the project's minimum supported toolchain. A newer local toolchain or `toolchain` directive alone does not raise that minimum. If the target is unknown, qualify version-dependent advice.
 
-- `any` alias instead of `interface{}`
-- `slices` / `maps` packages (1.21+) for common collection operations
-- `errors.Join` (1.20+) to aggregate multiple errors
-- `min` / `max` builtins (1.21+) instead of manual comparisons
-- `slog` (1.21+) as the standard structured logger
+Use the index in [FEATURES.md](go/FEATURES.md) to check the minimum version and behavior of a relevant feature. For example, check whether switching JSON encoders changes the on-wire value consumed by a caller. A build failure on the minimum supported Go version or a broken caller contract can justify a finding. Offer equivalent rewrites as optional suggestions when the user asks for modernization. For structured logging, also consider `log/slog` on Go 1.21+.
 
 ---
 

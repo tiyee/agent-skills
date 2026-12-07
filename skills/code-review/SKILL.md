@@ -73,7 +73,7 @@ Load only the references relevant to the resolved diff:
 - Load `references/solid-checklist.md` for structural, interface, dependency, or architecture changes; do not force a SOLID analysis onto a narrow bug fix.
 - Load `references/removal-plan.md` only when code is removed, replaced, deprecated, feature-flagged off, or the user asks for removal analysis.
 - Load each applicable language checklist for changed implementation files:
-  - Go: `references/code-quality-checklist-go.md`
+  - Go: `references/code-quality-checklist-go.md`. When a change uses a version-sensitive feature or the user asks for Go modernization advice, consult the matching entries in `references/go/FEATURES.md`.
   - Python: `references/code-quality-checklist-python.md`
   - TypeScript/TSX: `references/code-quality-checklist-typescript.md`
 
@@ -128,5 +128,6 @@ After reporting findings, ask whether the user wants fixes only when actionable 
 | `references/solid-checklist.md` | Structural and architecture changes |
 | `references/removal-plan.md` | Removal, replacement, or deprecation work |
 | `references/code-quality-checklist-go.md` | Go files |
+| `references/go/FEATURES.md` | Go language or standard-library compatibility and modernization |
 | `references/code-quality-checklist-python.md` | Python files |
 | `references/code-quality-checklist-typescript.md` | TypeScript or TSX files |

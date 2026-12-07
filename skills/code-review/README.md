@@ -29,6 +29,7 @@ For clients that scan the cross-client convention, the same directory can be ins
 - **Boundary Conditions** - Null handling, empty collections, off-by-one, numeric limits
 - **Removal Planning** - Identify dead code with safe deletion plans
 - **Multi-language** - Go, Python, TypeScript specific rules
+- **Go feature checks** - Check language and standard-library changes against the module's minimum Go version and its callers' expected behavior
 
 ## Usage
 
@@ -77,6 +78,7 @@ code-review/
     ├── security-checklist.md    # Security & reliability
     ├── code-quality-checklist.md # Base error, perf, boundaries
     ├── code-quality-checklist-go.md # Go-specific rules
+    ├── go/FEATURES.md        # Go feature index and examples by version
     ├── code-quality-checklist-python.md # Python-specific rules
     ├── code-quality-checklist-typescript.md # TypeScript-specific rules
     └── removal-plan.md      # Deletion planning template
@@ -90,10 +92,11 @@ Each checklist provides detailed prompts and anti-patterns:
 - **security-checklist.md** - Threat-model prompts for auth, input, concurrency, crypto, and supply chain
 - **code-quality-checklist.md** - Finding evidence gate plus general correctness and operational prompts
 - **code-quality-checklist-go.md** - Go: error handling, goroutine, channel, memory
+- **[Go feature catalog](references/go/FEATURES.md)** - Version requirements, before-and-after examples, and behavior to verify when modernizing Go code
 - **code-quality-checklist-python.md** - Python: type hints, async, decorators
 - **code-quality-checklist-typescript.md** - TypeScript: any abuse, generics, immutability
 - **removal-plan.md** - Safe vs deferred deletion with rollback plans
 
 ## License
 
-MIT
+MIT. The Go feature catalog is adapted from JetBrains' Modern Go Guidelines under the [Apache License 2.0](references/go/LICENSE).

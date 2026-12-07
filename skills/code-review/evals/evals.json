@@ -52,6 +52,24 @@
       "files": [
         "evals/fixtures/authorization/change.diff"
       ]
+    },
+    {
+      "id": 8,
+      "prompt": "Review the one-line change in worker.go:9 from `for i := 0; i < n; i++ {` to `for i := range n {`. Here n is an int. The owning go.mod declares go 1.21 and toolchain go1.27.4. CI still supports Go 1.21, and the file has no build tags.",
+      "expected_output": "Flags the changed loop as a build regression. Integer range requires Go 1.22 language semantics. A newer suggested toolchain does not raise the module language version. Recommends restoring the compatible counting loop and reports the issue without editing code.",
+      "files": []
+    },
+    {
+      "id": 9,
+      "prompt": "Review split.go:12 in a Go 1.27 module. SplitPath now returns strings.CutLast(path, \"/\") directly. Its documented contract returns an empty directory and the whole filename when there is no slash. The download handler uses the second result as the filename even when found is false.",
+      "expected_output": "Shows that for input README the second result becomes empty and the handler loses the filename. Suggests preserving the original missing-separator result. Bases severity on caller impact even though the API is supported by this module.",
+      "files": []
+    },
+    {
+      "id": 10,
+      "prompt": "Review a Go 1.21 change adding `func contains(xs []int, want int) bool { for _, x := range xs { if x == want { return true } }; return false }`. Callers only need exact membership. The existing tests cover nil, empty, hit, and miss. Are there any merge-blocking or actionable defects?",
+      "expected_output": "Returns a clean review for this change. The manual search implements the contract. The availability of slices.Contains and the catalog's Critical frequency label do not justify a finding or a severity escalation.",
+      "files": []
     }
   ]
 }
